@@ -1,0 +1,172 @@
+
+.story-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #fff8fc, #f8efff);
+}
+
+.story-navbar {
+  height: 75px;
+  padding: 0 8%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  border-bottom: 1px solid #f0e5ef;
+}
+
+.story-logo {
+  color: #9b4d96;
+  font-size: 25px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.story-back {
+  padding: 10px 20px;
+  border: 1px solid #d9c9dc;
+  background: white;
+  border-radius: 22px;
+  cursor: pointer;
+  color: #4c4253;
+}
+
+.story-content {
+  padding: 60px 5%;
+}
+
+.story-heading {
+  text-align: center;
+  max-width: 750px;
+  margin: 0 auto 40px;
+}
+
+.story-eyebrow {
+  color: #9b4d96;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.story-heading h1 {
+  color: #241b2f;
+  font-size: 44px;
+  line-height: 1.2;
+  margin: 18px 0;
+}
+
+.story-heading h1 span {
+  color: #9b4d96;
+}
+
+.story-heading > p:last-child {
+  color: #706774;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.story-form {
+  max-width: 750px;
+  margin: auto;
+  padding: 35px;
+  background: white;
+  border: 1px solid #f0e5ef;
+  border-radius: 24px;
+  box-shadow: 0 15px 40px rgba(70, 40, 80, 0.06);
+  display: flex;
+  flex-direction: column;
+}
+
+.selected-type {
+  padding: 16px 20px;
+  margin-bottom: 25px;
+  background: #faf2fb;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.selected-type span {
+  color: #827286;
+  font-size: 13px;
+}
+
+.selected-type strong {
+  color: #9b4d96;
+  font-size: 17px;
+}
+
+.story-form label {
+  margin: 18px 0 10px;
+  color: #35283d;
+  font-weight: 700;
+}
+
+.story-form input,
+.story-form select,
+.story-form textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #ded3e2;
+  border-radius: 12px;
+  background: #fff;
+  color: #35283d;
+  font: inherit;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.story-form input:focus,
+.story-form select:focus,
+.story-form textarea:focus {
+  border-color: #9b4d96;
+  box-shadow: 0 0 0 3px rgba(155, 77, 150, 0.1);
+}
+
+.story-form textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.story-hint {
+  color: #827286;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 10px;
+}
+
+.story-continue {
+  margin-top: 25px;
+  padding: 15px;
+  border: none;
+  border-radius: 30px;
+  background: #9b4d96;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.story-continue:hover {
+  background: #813b7c;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 600px) {
+  .story-content {
+    padding: 40px 5%;
+  }
+
+  .story-heading h1 {
+    font-size: 32px;
+  }
+
+  .story-form {
+    padding: 22px;
+  }
+
+  .story-navbar {
+    padding: 0 5%;
+  }
+}

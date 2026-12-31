@@ -1,0 +1,542 @@
+
+* {
+  box-sizing: border-box;
+}
+
+.studio-page {
+  min-height: 100vh;
+  background: #0b0b12;
+  color: #f5f5f7;
+  font-family: Arial, sans-serif;
+}
+
+.studio-navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 8%;
+  border-bottom: 1px solid #282833;
+}
+
+.studio-logo {
+  color: #a78bfa;
+  font-size: 24px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.studio-navbar span {
+  color: #c4c4d0;
+}
+
+.studio-container {
+  width: min(1100px, 90%);
+  margin: 0 auto;
+  padding: 45px 0 70px;
+}
+
+.studio-heading {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.studio-eyebrow {
+  color: #a78bfa;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.studio-heading h1 {
+  font-size: clamp(30px, 5vw, 44px);
+  margin: 15px 0;
+}
+
+.studio-heading h1 span {
+  color: #a78bfa;
+}
+
+.studio-heading > p:last-child {
+  color: #aaaab8;
+  line-height: 1.7;
+}
+
+.studio-project-card,
+.studio-card,
+.studio-next-step {
+  border: 1px solid #30303d;
+  border-radius: 18px;
+  background: #14141e;
+  padding: 25px;
+}
+
+.studio-project-card {
+  margin-bottom: 40px;
+}
+
+.studio-label {
+  color: #a78bfa;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.studio-project-card h2 {
+  font-size: 28px;
+  margin: 12px 0;
+}
+
+.studio-project-card p,
+.studio-card p,
+.studio-next-step p {
+  color: #c4c4d0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.studio-story {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid #30303d;
+}
+
+.studio-story h3 {
+  color: #c4b5fd;
+}
+
+.studio-story p {
+  white-space: pre-wrap;
+}
+
+.studio-section {
+  margin: 40px 0;
+}
+
+.studio-section > h2 {
+  margin-bottom: 20px;
+  font-size: 26px;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.studio-card h3 {
+  margin: 12px 0;
+  color: #c4b5fd;
+}
+
+.studio-card strong {
+  color: #f5f5f7;
+}
+
+.studio-avatar {
+  width: 55px;
+  height: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #29213e;
+  color: #c4b5fd;
+  font-size: 25px;
+  font-weight: bold;
+}
+
+.studio-scene-number {
+  color: #a78bfa;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.studio-empty {
+  color: #aaaab8;
+}
+
+.studio-next-step {
+  text-align: center;
+  margin-top: 45px;
+}
+
+.studio-next-step h2 {
+  color: #c4b5fd;
+}
+
+.studio-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-top: 25px;
+}
+
+.studio-actions button {
+  padding: 14px 22px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.studio-back {
+  background: #a78bfa;
+  color: #171323;
+  border: none;
+}
+
+.studio-home {
+  background: transparent;
+  border: 1px solid #555566;
+  color: white;
+}
+
+.studio-actions button:hover {
+  filter: brightness(1.1);
+}
+
+@media (max-width: 600px) {
+  .studio-navbar {
+    padding: 18px 5%;
+  }
+
+  .studio-container {
+    width: 92%;
+    padding-top: 30px;
+  }
+
+  .studio-project-card,
+  .studio-card,
+  .studio-next-step {
+    padding: 20px;
+  }
+
+  .studio-actions {
+    flex-direction: column;
+  }
+
+  .studio-actions button {
+    width: 100%;
+  }
+}
+
+/* Fix Anime Studio heading alignment and colors */
+
+.studio-heading {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.studio-heading h1 {
+  color: #ffffff;
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  line-height: 1.2;
+  margin: 15px 0;
+}
+
+.studio-heading h1 span {
+  display: block;
+  color: #a78bfa;
+  margin-top: 5px;
+}
+
+.studio-heading > p:last-child {
+  color: #d1d5db;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
+/* Fix project card */
+
+.studio-project-card {
+  text-align: center;
+  padding: 32px 24px;
+}
+
+.studio-project-card h2 {
+  color: #ffffff;
+  font-size: 2rem;
+  line-height: 1.3;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-project-card > p {
+  color: #e5e7eb;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
+.studio-project-card > p strong {
+  color: #c4b5fd;
+}
+
+/* Keep the story content readable */
+
+.studio-story {
+  text-align: left;
+  margin-top: 30px;
+}
+
+.studio-story h3 {
+  color: #a78bfa;
+}
+
+.studio-story p {
+  color: #e5e7eb;
+  line-height: 1.7;
+}
+
+/* Professional Edit Buttons */
+
+.studio-project-card > .studio-back,
+.studio-section > .studio-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  padding: 10px 20px;
+  margin-top: 20px;
+
+  background: transparent;
+  color: #a78bfa;
+
+  border: 1px solid #a78bfa;
+  border-radius: 10px;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.studio-project-card > .studio-back:hover,
+.studio-section > .studio-back:hover {
+  background: #a78bfa;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(167, 139, 250, 0.2);
+}
+
+.studio-project-card > .studio-back:active,
+.studio-section > .studio-back:active {
+  transform: translateY(0);
+}
+
+.studio-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.studio-section-heading h2 {
+  margin: 0;
+}
+
+.studio-edit-btn {
+  background: transparent;
+  color: #a78bfa;
+  border: 1px solid #a78bfa;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.studio-edit-btn:hover {
+  background: #a78bfa;
+  color: white;
+}
+.studio-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.studio-section-heading h2,
+.studio-section-heading h3 {
+  margin: 0;
+}
+
+.studio-edit-btn {
+  flex-shrink: 0;
+  background: transparent;
+  color: #a78bfa;
+  border: 1px solid #a78bfa;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.studio-edit-btn:hover {
+  background: #a78bfa;
+  color: white;
+}
+.studio-save-btn {
+  background: #8b5cf6;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.studio-save-btn:hover {
+  background: #7c3aed;
+  transform: translateY(-2px);
+}
+
+
+/* Center the anime cover */
+.studio-cover {
+  width: 100%;
+  max-width: 500px;
+  margin: 25px auto;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+/* Keep image inside the frame */
+.studio-cover img {
+  display: block;
+  width: 100%;
+  height: 325px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 14px;
+}
+
+.studio-scene-image {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin: 20px 0;
+}
+
+.studio-scene-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 12px;
+}
+/* Scene Video Preview */
+
+.studio-scene-video {
+  width: 100%;
+  margin: 18px 0;
+}
+
+.studio-scene-video h4 {
+  margin-bottom: 12px;
+  font-size: 16px;
+  color: inherit;
+}
+
+.studio-video-player {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 12px;
+  background: #000;
+  object-fit: contain;
+}
+
+/* Complete Anime Movie Generation */
+
+.studio-movie-section {
+  margin: 50px 0;
+  padding: 35px;
+  background: rgba(35, 25, 65, 0.9);
+  border: 1px solid rgba(170, 120, 255, 0.35);
+  border-radius: 18px;
+  text-align: center;
+}
+
+.studio-movie-section h2 {
+  color: #ffffff;
+  margin-bottom: 15px;
+}
+
+.studio-movie-section p {
+  color: #d4c9ed;
+  margin: 12px 0;
+}
+
+.studio-generate-movie-btn,
+.studio-download-btn {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 14px 25px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #8b5cf6, #c026d3);
+  color: white;
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: 0.3s ease;
+}
+
+.studio-generate-movie-btn:hover,
+.studio-download-btn:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+.studio-generate-movie-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.studio-movie-success {
+  color: #86efac !important;
+  margin-top: 20px;
+}
+
+.studio-movie-error {
+  color: #fca5a5 !important;
+  margin-top: 20px;
+}
+
+.studio-final-movie {
+  margin-top: 35px;
+}
+
+.studio-final-movie h3 {
+  color: white;
+  margin-bottom: 20px;
+}
+
+.studio-final-video {
+  display: block;
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
+  border-radius: 14px;
+  background: #000;
+}
+
+.studio-download-btn {
+  margin-top: 25px;
+}
