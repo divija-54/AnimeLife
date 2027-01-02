@@ -13,6 +13,7 @@ import CharacterCreator from "./pages/CharacterCreator";
 import SceneCreator from "./pages/SceneCreator";
 import AnimeStudio from "./pages/AnimeStudio";
 import AnimeViewer from "./pages/AnimeViewer";
+import MyProjects from "./MyProjects";
 function Home() {
   const navigate = useNavigate();
 
@@ -131,6 +132,7 @@ function Home() {
         </div>
       </section>
 
+            <MyProjects />
       {/* Features */}
       <section id="features" className="features">
         <div className="section-heading">

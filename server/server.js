@@ -63,14 +63,7 @@ const videoUpload = multer({
 
 const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
 const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
-const MAGIC_HOUR_API_KEY = process.env.MAGIC_HOUR_API_KEY;
-
-const MAGIC_HOUR_BASE_URL = "https://api.magichour.ai";
-const MAGIC_HOUR_MODEL = "ltx-2.5";
-const MAGIC_HOUR_DURATION = 5;
-const MAGIC_HOUR_RESOLUTION = "480p";
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-// FFmpeg configuration
 const FFMPEG_PATH = ffmpegPath;
 const FFPROBE_PATH = ffprobe.path;
 
@@ -724,6 +717,93 @@ app.get("/magic-hour-video/:projectId", async (req, res) => {
   }
 });
 
+// Burn a scene's dialogue into its clip, sharing the time between lines
+// Add spoken voices and matching subtitles to a scene clip
+const VOICES = ["luna", "orion", "thalia", "apollo"];
+const speakerVoices = new Map(); // same character keeps the same voice
+
+async function addSubtitles(videoPath, dialogue) {
+  const lines = String(dialogue || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return;
+
+  const probe = async (file) => {
+    const { stdout } = await runProcess(FFPROBE_PATH, [
+      "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file,
+    ]);
+    return parseFloat(stdout);
+  };
+  const time = (s) =>
+    new Date(Math.round(s * 1000)).toISOString().slice(11, 23).replace(".", ",");
+
+  const base = videoPath.replace(/\.mp4$/, "");
+  const audioInputs = [];
+  const filters = [];
+  const captions = [];
+  let start = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(/^([^:]+):\s*(.+)$/);
+    const name = match ? match[1].trim().toLowerCase() : "narrator";
+    if (!speakerVoices.has(name)) {
+      speakerVoices.set(name, VOICES[speakerVoices.size % VOICES.length]);
+    }
+
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/deepgram/aura-2-en`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          text: match ? match[2] : lines[i],
+          speaker: speakerVoices.get(name),
+        }),
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`Voice generation failed: ${response.status} ${await response.text()}`);
+    }
+
+    const audioPath = `${base}-line${i}.mp3`;
+    await fs.promises.writeFile(audioPath, Buffer.from(await response.arrayBuffer()));
+
+    const length = (await probe(audioPath)) + 0.4; // short pause after each line
+    captions.push(`${i + 1}\n${time(start)} --> ${time(start + length)}\n${lines[i]}\n`);
+    start += length;
+
+    audioInputs.push("-i", audioPath);
+    filters.push(
+      `[${i + 1}:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur=0.4[a${i}]`
+    );
+  }
+
+  const videoLength = await probe(videoPath);
+  const total = Math.max(videoLength, start);
+  const srtPath = `${base}.srt`;
+  await fs.promises.writeFile(srtPath, captions.join("\n"), "utf8");
+
+  const safeSrt = path.relative(process.cwd(), srtPath)
+    .replace(/\\/g, "/").replace(/:/g, "\\\\:").replace(/'/g, "\\\\\\'");
+  const joined = lines.map((_, i) => `[a${i}]`).join("");
+  const outputPath = `${base}-sub.mp4`;
+
+  await runProcess(FFMPEG_PATH, [
+    "-y", "-i", videoPath, ...audioInputs,
+    "-filter_complex",
+    [
+      ...filters,
+      `${joined}concat=n=${lines.length}:v=0:a=1,apad[a]`,
+      // hold the last frame if the speech is longer than the clip
+      `[0:v]tpad=stop_mode=clone:stop_duration=${Math.max(0, total - videoLength)},subtitles=${safeSrt}[v]`,
+    ].join(";"),
+    "-map", "[v]", "-map", "[a]", "-t", String(total),
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2", outputPath,
+  ]);
+  await fs.promises.rename(outputPath, videoPath);
+}
 // Generate one complete anime movie from scene videos
 app.post("/generate-complete-anime", async (req, res) => {
   let temporaryDir = null;
@@ -834,6 +914,7 @@ app.post("/generate-complete-anime", async (req, res) => {
       );
 
       normalizedPaths.push(normalizedPath);
+            await addSubtitles(normalizedPath, req.body.dialogues?.[index]);
     }
 
     // Create FFmpeg concat file.
@@ -891,6 +972,19 @@ app.post("/generate-complete-anime", async (req, res) => {
       throw new Error("The final anime movie could not be created.");
     }
 
+        // Mix quiet background music if server/music.mp3 exists
+    const musicPath = path.resolve("music.mp3");
+    if (fs.existsSync(musicPath)) {
+      const mixedPath = path.join(temporaryDir, "with-music.mp4");
+      await runProcess(FFMPEG_PATH, [
+        "-y", "-i", finalVideoPath, "-stream_loop", "-1", "-i", musicPath,
+        "-filter_complex",
+        "[1:a]volume=0.15[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac",
+        "-movflags", "+faststart", mixedPath,
+      ]);
+      await fs.promises.copyFile(mixedPath, finalVideoPath);
+    }
     const baseUrl =
       process.env.PUBLIC_BASE_URL ||
       `http://localhost:${PORT}`;
@@ -930,6 +1024,44 @@ app.post("/generate-complete-anime", async (req, res) => {
     }
   }
 });
+// Free fallback: turn a scene image into a 5-second zoom clip
+app.post("/animate-scene-image", async (req, res) => {
+  const match = String(req.body.image || "").match(
+    /^data:image\/(?:png|jpeg|jpg|webp);base64,(.+)$/
+  );
+
+  if (!match) {
+    return res.status(400).json({ success: false, error: "A scene image is required." });
+  }
+
+  const id = randomUUID();
+  const imagePath = path.join(os.tmpdir(), `scene-${id}`);
+  const filename = `zoom-${id}.mp4`;
+
+  try {
+    await fs.promises.writeFile(imagePath, Buffer.from(match[1], "base64"));
+
+    await runProcess(FFMPEG_PATH, [
+      "-y", "-loop", "1", "-framerate", "30", "-i", imagePath,
+      "-vf",
+      "scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440," +
+        "zoompan=z='1+0.0008*on':d=1:x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':s=1280x720:fps=30," +
+        "format=yuv420p",
+      "-t", "5", "-c:v", "libx264", "-preset", "veryfast",
+      path.join(videoUploadDir, filename),
+    ]);
+
+    res.json({
+      success: true,
+      videoUrl: `http://localhost:${PORT}/uploads/videos/${filename}`,
+    });
+  } catch (error) {
+    console.error("Image animation error:", error);
+    res.status(500).json({ success: false, error: "Could not animate the image." });
+  } finally {
+    await fs.promises.rm(imagePath, { force: true });
+  }
+});
 // Start AnimeLife server
 app.listen(PORT, () => {
   console.log("-----------------------------------");
@@ -937,7 +1069,5 @@ app.listen(PORT, () => {
   console.log(`Server: http://localhost:${PORT}`);
   console.log("Image provider: Cloudflare Workers AI");
   console.log(`Model: ${MODEL}`);
-  console.log("-----------------------------------");
-  console.log("Video provider: Magic Hour");
-  console.log(`Video model: ${MAGIC_HOUR_MODEL}`);
+  
 });

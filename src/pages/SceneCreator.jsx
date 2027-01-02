@@ -133,144 +133,22 @@ const [videoErrors, setVideoErrors] = useState({});
     ...previous,
     scene.id,
   ]);
-
-  try {
-    // Step 1: Submit the scene image to Magic Hour.
-    const response = await fetch(
-      "http://localhost:5000/generate-magic-hour-video",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          image: scene.image,
-
-          sceneTitle: scene.title || "AnimeLife Scene",
-
-          prompt: `
-Animate this existing anime scene.
-
-Scene action:
-${scene.description || "Bring the scene naturally to life."}
-
-Location:
-${scene.location || "Maintain the location shown in the image."}
-
-Mood:
-${scene.mood || "Natural and cinematic"}
-
-Motion instructions:
-- Preserve the exact characters and their facial identities.
-- Preserve hairstyles, clothing and body proportions.
-- Use natural, subtle character movements.
-- Add gentle cinematic camera movement.
-- Animate environmental elements naturally.
-- Maintain the original anime art style.
-- Do not introduce additional characters.
-- Do not change the scene composition unnecessarily.
-          `.trim(),
-        }),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success || !data.projectId) {
-      throw new Error(
-        data.error || "Could not start AI video generation."
-      );
-    }
-
-    const projectId = data.projectId;
-
-    console.log("Magic Hour project:", projectId);
-    console.log("Video generation started.");
-
-    // Step 2: Check the generation status every 5 seconds.
-    let completed = false;
-    let attempts = 0;
-    const maxAttempts = 60;
-
-    while (!completed && attempts < maxAttempts) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, 5000)
-      );
-
-      attempts += 1;
-
-      const statusResponse = await fetch(
-        `http://localhost:5000/magic-hour-video/${encodeURIComponent(projectId)}`
-      );
-
-      const statusData = await statusResponse.json();
-
-      if (!statusResponse.ok) {
-        throw new Error(
-          statusData.error || "Could not check video status."
-        );
-      }
-
-      console.log(
-        `Video status (${attempts}):`,
-        statusData.status
-      );
-
-      if (
-        statusData.status === "queued" ||
-        statusData.status === "rendering"
-      ) {
-        continue;
-      }
-
-      if (
-        statusData.status === "error" ||
-        statusData.status === "canceled" ||
-        statusData.success === false
-      ) {
-        throw new Error(
-          statusData.error || "Video generation failed."
-        );
-      }
-
-      if (
-        statusData.status === "complete" &&
-        statusData.videoUrl
-      ) {
-        updateScene(
-          scene.id,
-          "videoUrl",
-          statusData.videoUrl
-        );
-
-        completed = true;
-
-        alert("Your AI-generated anime video is ready!");
-      }
-    }
-
-    if (!completed) {
-      throw new Error(
-        "Video generation is taking longer than expected. Your project ID is: " +
-        projectId +
-        ". You can check it again later."
-      );
-    }
-  } catch (error) {
-    console.error("Magic Hour video error:", error);
-
-    setVideoErrors((previous) => ({
-      ...previous,
-      [scene.id]:
-        error.message || "Unable to generate the scene video.",
-    }));
-  } finally {
-    setGeneratingVideoScenes((previous) =>
-      previous.filter((id) => id !== scene.id)
-    );
-  }
 };
 
+    const handleAnimateImage = async (scene) => {
+    try {
+      const response = await fetch("http://localhost:5000/animate-scene-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: scene.image }),
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error);
+      updateScene(scene.id, "videoUrl", data.videoUrl);
+    } catch (error) {
+      alert(error.message || "Could not animate the image.");
+    }
+  };
   // Upload an image from the user's computer
   const handleImageChange = (sceneId, event) => {
     const file = event.target.files[0];
@@ -1059,23 +937,16 @@ const response = await fetch(
 
   <p>
     Turn your scene image into an animated anime video.
-  </p>
-
-  <button
+                  </p>
+                    <button
     type="button"
     className="scene-image-option"
-    disabled={
-      !scene.image ||
-      generatingVideoScenes.includes(scene.id)
-    }
-    onClick={() => handleGenerateVideo(scene)}
+    disabled={!scene.image}
+    onClick={() => handleAnimateImage(scene)}
   >
-    {generatingVideoScenes.includes(scene.id)
-      ? "Generating video..."
-      : "🎬 Generate Video with AI"}
+    🎞️ Free Zoom Video
   </button>
-
-  {!scene.image && (
+    {!scene.image && (
     <p className="scene-hint">
       Generate or upload a scene image first.
     </p>

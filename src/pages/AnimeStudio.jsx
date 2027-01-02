@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./AnimeStudio.css";
+import { putProject } from "../projectStore";
 
 function AnimeStudio() {
   const location = useLocation();
@@ -22,35 +23,20 @@ function AnimeStudio() {
   const characters = project.characters || [];
   const scenes = project.scenes || [];
 
+  const currentProject = { ...project, id: projectId, movieUrl };
   // Save project, including the final movie URL
-  function storeProject(movieUrlValue = movieUrl) {
-    const savedProjects = JSON.parse(
-      localStorage.getItem("animeLifeProjects") || "[]"
-    );
-
-    const projectToSave = {
+    function storeProject(movieUrlValue = movieUrl) {
+    return putProject({
       ...project,
       id: projectId,
       movieUrl: movieUrlValue,
       savedAt: new Date().toISOString(),
-    };
-
-    const updatedProjects = [
-      ...savedProjects.filter(
-        (item) => item.id !== projectToSave.id
-      ),
-      projectToSave,
-    ];
-
-    localStorage.setItem(
-      "animeLifeProjects",
-      JSON.stringify(updatedProjects)
-    );
+    });
   }
 
-  function saveProject() {
+  async function saveProject() {
     try {
-      storeProject();
+      await storeProject();
 
       setIsSaved(true);
       setSaveMessage("Project saved successfully!");
@@ -96,8 +82,11 @@ function AnimeStudio() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
+                    body: JSON.stringify({
             sceneVideos,
+            dialogues: scenes
+              .filter((scene) => scene.videoUrl)
+              .map((scene) => scene.dialogue),
           }),
         }
       );
@@ -116,7 +105,7 @@ function AnimeStudio() {
       );
 
       // Save the generated movie URL with the project
-      storeProject(data.videoUrl);
+      await storeProject(data.videoUrl);
       setIsSaved(true);
       setSaveMessage("Project and complete anime movie saved!");
 
@@ -131,22 +120,16 @@ function AnimeStudio() {
     }
   }
 
-  function editStory() {
-    navigate("/story", {
-      state: project,
-    });
+    function editStory() {
+    navigate("/story", { state: currentProject });
   }
 
   function editCharacters() {
-    navigate("/characters", {
-      state: project,
-    });
+    navigate("/characters", { state: currentProject });
   }
 
   function editScenes() {
-    navigate("/scenes", {
-      state: project,
-    });
+    navigate("/scenes", { state: currentProject });
   }
 
   return (
@@ -462,31 +445,16 @@ function AnimeStudio() {
             When you're ready, watch your anime.
           </p>
 
-          <div className="studio-actions">
+                    <div className="studio-actions">
             <button
               type="button"
               className="studio-back"
-              onClick={() =>
-                navigate("/scenes", {
-                  state: project,
-                })
-              }
+              onClick={editScenes}
             >
               ← Back to Scenes
             </button>
 
-            <button
-              type="button"
-              className="studio-home"
-              onClick={() =>
-                navigate("/watch", {
-                  state: { ...project, movieUrl },
-                })
-              }
-            >
-              🎬 View Your Anime
-            </button>
-          </div>
+                      </div>
         </section>
       </main>
     </div>
