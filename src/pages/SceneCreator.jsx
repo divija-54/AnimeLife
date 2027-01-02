@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./SceneCreator.css";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";     
 
 const createEmptyScene = () => ({
   id: Date.now() + Math.random(),
@@ -64,7 +65,7 @@ const [videoErrors, setVideoErrors] = useState({});
     formData.append("video", file);
 
     const response = await fetch(
-      "http://localhost:5000/upload-scene-video",
+     `${API}/upload-scene-video`,
       {
         method: "POST",
         body: formData,
@@ -137,7 +138,7 @@ const [videoErrors, setVideoErrors] = useState({});
 
     const handleAnimateImage = async (scene) => {
     try {
-      const response = await fetch("http://localhost:5000/animate-scene-image", {
+      const response = await fetch(`${API}/animate-scene-image`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image: scene.image }),
@@ -480,7 +481,8 @@ const finalPrompt =
 
     
 const response = await fetch(
-  "http://localhost:5000/generate-cloudflare-image",
+  `${API}/generate-cloudflare-image`
+  ,
   {
     method: "POST",
 

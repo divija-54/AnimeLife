@@ -11,11 +11,13 @@ import os from "os";
 import { spawn } from "child_process";
 import ffmpegPath from "ffmpeg-static";
 import ffprobe from "ffprobe-static";
+import rateLimit from "express-rate-limit";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const BASE_URL = process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -182,12 +184,31 @@ async function normalizeVideo(inputPath, outputPath) {
   await runProcess(FFMPEG_PATH, args);
 }
 app.use(cors());
+// Limit requests, then require the access code for anything that does work
+app.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    skip: (req) => req.method !== "POST",
+    message: { success: false, error: "Too many requests. Try again later." },
+  })
+);
+
+app.use((req, res, next) => {
+  const code = process.env.ACCESS_CODE;
+
+  if (req.method !== "POST" || !code || req.get("x-access-code") === code) {
+    return next();
+  }
+
+  res.status(401).json({ success: false, error: "Wrong or missing access code." });
+});
 app.use(express.json({ limit: "15mb" }));
 app.use(
   "/uploads",
   express.static(path.join(__dirname, "uploads"))
 );
-
+app.use(express.static(path.join(__dirname, "..", "dist")));
 // Server health check
 app.get("/", (req, res) => {
   res.json({
@@ -300,7 +321,18 @@ formData.append(
       body: formData,
     });
 
-    const data = await response.json();
+       const raw = await response.text();
+    console.log("Cloudflare status:", response.status, "length:", raw.length);
+
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return res.status(502).json({
+        success: false,
+        error: `Cloudflare sent an unreadable reply (status ${response.status}). Try again.`,
+      });
+    }
 
     // Handle Cloudflare errors
     if (!response.ok || data.success === false) {
@@ -370,7 +402,7 @@ app.post(
     }
 
     const videoUrl =
-      `http://localhost:${PORT}/uploads/videos/${req.file.filename}`;
+      `${BASE_URL}/uploads/videos/${req.file.filename}`;
 
     return res.status(201).json({
       success: true,
@@ -381,342 +413,7 @@ app.post(
   }
 );
 
-// Generate an AI video from an existing AnimeLife scene image
-app.post("/generate-magic-hour-video", async (req, res) => {
-  let temporaryImagePath = null;
-
-  try {
-    if (!MAGIC_HOUR_API_KEY) {
-      return res.status(500).json({
-        success: false,
-        error: "Magic Hour API key is not configured.",
-      });
-    }
-
-    const { image, prompt, sceneTitle } = req.body;
-
-    if (!image || typeof image !== "string") {
-      return res.status(400).json({
-        success: false,
-        error: "A scene image is required.",
-      });
-    }
-
-    // Accept PNG, JPEG and WebP Base64 images.
-    const imageMatch = image.match(
-      /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\r\n]+)$/
-    );
-
-    if (!imageMatch) {
-      return res.status(400).json({
-        success: false,
-        error: "Invalid image. Please provide a PNG, JPEG or WebP image.",
-      });
-    }
-
-    const mimeType = imageMatch[1];
-    const imageBuffer = Buffer.from(
-      imageMatch[2].replace(/\s/g, ""),
-      "base64"
-    );
-
-    if (!imageBuffer.length || imageBuffer.length > 8 * 1024 * 1024) {
-      return res.status(400).json({
-        success: false,
-        error: "The scene image must be smaller than 8 MB.",
-      });
-    }
-
-    const extension =
-      mimeType === "image/png"
-        ? "png"
-        : mimeType === "image/webp"
-          ? "webp"
-          : "jpg";
-
-    // Step A: Request a signed upload URL from Magic Hour.
-    const uploadResponse = await fetch(
-      `${MAGIC_HOUR_BASE_URL}/v1/files/upload-urls`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${MAGIC_HOUR_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          items: [
-            {
-              type: "image",
-              extension,
-            },
-          ],
-        }),
-      }
-    );
-
-    const uploadData = await uploadResponse.json();
-
-    if (!uploadResponse.ok) {
-      console.error("Magic Hour upload URL error:", uploadData);
-
-      return res.status(uploadResponse.status).json({
-        success: false,
-        error: uploadData.message || "Could not prepare the scene image upload.",
-      });
-    }
-
-    const uploadItem = uploadData.items?.[0];
-
-    if (!uploadItem?.upload_url || !uploadItem?.file_path) {
-      return res.status(500).json({
-        success: false,
-        error: "Magic Hour did not return a valid image upload URL.",
-      });
-    }
-
-    // Step B: Upload the actual image bytes.
-    const imageUploadResponse = await fetch(uploadItem.upload_url, {
-      method: "PUT",
-      headers: {
-        "Content-Type": mimeType,
-      },
-      body: imageBuffer,
-    });
-
-    if (!imageUploadResponse.ok) {
-      const uploadError = await imageUploadResponse.text();
-
-      console.error("Magic Hour image upload failed:", uploadError);
-
-      return res.status(500).json({
-        success: false,
-        error: "Could not upload the scene image to Magic Hour.",
-      });
-    }
-
-    // Step C: Create the image-to-video project.
-    const idempotencyKey = randomUUID();
-
-    const videoResponse = await fetch(
-      `${MAGIC_HOUR_BASE_URL}/v1/image-to-video`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${MAGIC_HOUR_API_KEY}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify({
-          name: sceneTitle
-            ? `AnimeLife - ${String(sceneTitle).slice(0, 100)}`
-            : "AnimeLife Scene Video",
-
-          end_seconds: MAGIC_HOUR_DURATION,
-          model: MAGIC_HOUR_MODEL,
-          resolution: MAGIC_HOUR_RESOLUTION,
-          audio: false,
-
-          assets: {
-            image_file_path: uploadItem.file_path,
-          },
-
-          style: {
-            prompt:
-              typeof prompt === "string" && prompt.trim()
-                ? prompt.trim().slice(0, 2000)
-                : "Animate this anime scene with natural character movement, gentle camera motion, subtle environmental animation, and consistent character appearance.",
-          },
-        }),
-      }
-    );
-
-    const videoData = await videoResponse.json();
-
-    if (!videoResponse.ok) {
-      console.error("Magic Hour generation error:", videoData);
-
-      return res.status(videoResponse.status).json({
-        success: false,
-        error:
-          videoData.message ||
-          "Magic Hour could not start video generation.",
-        code: videoData.code || null,
-        creditsAvailable: videoData.credits_available ?? null,
-        creditsRequired: videoData.credits_required ?? null,
-      });
-    }
-
-    if (!videoData.id) {
-      return res.status(500).json({
-        success: false,
-        error: "Magic Hour did not return a video project ID.",
-      });
-    }
-
-    console.log("Magic Hour video project created:", videoData.id);
-
-    return res.status(202).json({
-      success: true,
-      message: "AI video generation started successfully.",
-      projectId: videoData.id,
-      status: "queued",
-      creditsCharged: videoData.credits_charged ?? null,
-      model: MAGIC_HOUR_MODEL,
-      duration: MAGIC_HOUR_DURATION,
-      resolution: MAGIC_HOUR_RESOLUTION,
-    });
-  } catch (error) {
-    console.error("Magic Hour generation error:", error);
-
-    return res.status(500).json({
-      success: false,
-      error: error.message || "AI video generation failed.",
-    });
-  }
-});
-// Check Magic Hour video status and save completed MP4 locally
-app.get("/magic-hour-video/:projectId", async (req, res) => {
-  try {
-    if (!MAGIC_HOUR_API_KEY) {
-      return res.status(500).json({
-        success: false,
-        error: "Magic Hour API key is not configured.",
-      });
-    }
-
-    const { projectId } = req.params;
-
-    // Validate the project ID before using it.
-    if (!/^[a-zA-Z0-9_-]+$/.test(projectId)) {
-      return res.status(400).json({
-        success: false,
-        error: "Invalid video project ID.",
-      });
-    }
-
-    // Step A: Ask Magic Hour for the project status.
-    const statusResponse = await fetch(
-      `${MAGIC_HOUR_BASE_URL}/v1/video-projects/${encodeURIComponent(projectId)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${MAGIC_HOUR_API_KEY}`,
-        },
-      }
-    );
-
-    const statusData = await statusResponse.json();
-
-    if (!statusResponse.ok) {
-      return res.status(statusResponse.status).json({
-        success: false,
-        error: statusData.message || "Could not retrieve video status.",
-      });
-    }
-
-    // Still processing.
-    if (
-      statusData.status === "queued" ||
-      statusData.status === "rendering"
-    ) {
-      return res.json({
-        success: true,
-        status: statusData.status,
-        projectId,
-        message: "Your anime video is still being generated.",
-      });
-    }
-
-    // Generation failed or was cancelled.
-    if (
-      statusData.status === "error" ||
-      statusData.status === "canceled"
-    ) {
-      return res.json({
-        success: false,
-        status: statusData.status,
-        projectId,
-        error: statusData.error || "Video generation did not complete.",
-        creditsCharged: statusData.credits_charged ?? null,
-      });
-    }
-
-    if (statusData.status !== "complete") {
-      return res.json({
-        success: true,
-        status: statusData.status,
-        projectId,
-        message: "Video is not ready yet.",
-      });
-    }
-
-    // Step B: Get the finished video URL.
-    const videoDownloadUrl = statusData.downloads?.[0]?.url;
-
-    if (!videoDownloadUrl) {
-      return res.status(500).json({
-        success: false,
-        error: "Magic Hour completed the video but did not return a download URL.",
-      });
-    }
-
-    // Step C: Save the video locally.
-    const safeProjectId = projectId.replace(/[^a-zA-Z0-9_-]/g, "");
-    const videoFilename = `magic-hour-${safeProjectId}.mp4`;
-
-    const localVideoPath = path.join(
-      videoUploadDir,
-      videoFilename
-    );
-
-    if (!fs.existsSync(localVideoPath)) {
-      const downloadResponse = await fetch(videoDownloadUrl);
-
-      if (!downloadResponse.ok) {
-        return res.status(500).json({
-          success: false,
-          error: "Could not download the completed AI video.",
-        });
-      }
-
-      const videoBuffer = Buffer.from(
-        await downloadResponse.arrayBuffer()
-      );
-
-      if (!videoBuffer.length) {
-        return res.status(500).json({
-          success: false,
-          error: "The downloaded video file is empty.",
-        });
-      }
-
-      await fs.promises.writeFile(localVideoPath, videoBuffer);
-    }
-
-    const baseUrl =
-      process.env.PUBLIC_BASE_URL || `http://localhost:${PORT}`;
-
-    const videoUrl =
-      `${baseUrl}/uploads/videos/${videoFilename}`;
-
-    return res.json({
-      success: true,
-      status: "complete",
-      projectId,
-      videoUrl,
-      filename: videoFilename,
-      creditsCharged: statusData.credits_charged ?? null,
-      message: "Your AI-generated anime video is ready!",
-    });
-  } catch (error) {
-    console.error("Magic Hour status error:", error);
-
-    return res.status(500).json({
-      success: false,
-      error: error.message || "Could not check video status.",
-    });
-  }
-});
-
+   
 // Burn a scene's dialogue into its clip, sharing the time between lines
 // Add spoken voices and matching subtitles to a scene clip
 const VOICES = ["luna", "orion", "thalia", "apollo"];
@@ -1053,7 +750,7 @@ app.post("/animate-scene-image", async (req, res) => {
 
     res.json({
       success: true,
-      videoUrl: `http://localhost:${PORT}/uploads/videos/${filename}`,
+      videoUrl: `${BASE_URL}/uploads/videos/${filename}`,
     });
   } catch (error) {
     console.error("Image animation error:", error);
@@ -1062,6 +759,12 @@ app.post("/animate-scene-image", async (req, res) => {
     await fs.promises.rm(imagePath, { force: true });
   }
 });
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path.startsWith("/uploads")) return next();
+  res.sendFile(path.join(__dirname, "..", "dist", "index.html"));
+});
+// Start AnimeLife server
 // Start AnimeLife server
 app.listen(PORT, () => {
   console.log("-----------------------------------");
@@ -1069,5 +772,4 @@ app.listen(PORT, () => {
   console.log(`Server: http://localhost:${PORT}`);
   console.log("Image provider: Cloudflare Workers AI");
   console.log(`Model: ${MODEL}`);
-  
 });

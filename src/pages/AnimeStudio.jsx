@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./AnimeStudio.css";
 import { putProject } from "../projectStore";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function AnimeStudio() {
   const location = useLocation();
@@ -76,7 +77,7 @@ function AnimeStudio() {
       );
 
       const response = await fetch(
-        "http://localhost:5000/generate-complete-anime",
+       `${API}/generate-complete-anime`,
         {
           method: "POST",
           headers: {
